@@ -5,4 +5,5 @@ out/
 !.env.example
 coverage/
 .data/
+*.tsbuildinfo
 npm-debug.log*

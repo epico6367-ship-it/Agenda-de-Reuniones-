@@ -112,6 +112,8 @@ button { cursor: pointer; }
 .login-modal > p { color: #798176; font-size: 12px; margin: 0 0 28px; }
 .login-modal .booking-form { grid-template-columns: 1fr; }
 .login-modal .booking-form label:nth-child(3) { grid-column: auto; }
+.auth-switch { width: 100%; margin-top: 18px; padding: 8px; border: 0; background: transparent; color: #607860; font-size: 11px; }
+.auth-switch:hover { color: var(--green); text-decoration: underline; }
 .meeting-details-modal { position: relative; width: min(440px, 100%); padding: 41px; background: var(--paper); box-shadow: 0 24px 70px #11241b40; }
 .meeting-details-modal h2 { margin: 18px 0 8px; font-family: "Manrope", sans-serif; font-size: 30px; font-weight: 600; letter-spacing: -1px; }
 .meeting-detail-time { margin: 0; color: #667366; font-size: 13px; }

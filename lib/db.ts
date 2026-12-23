@@ -71,11 +71,67 @@ function localStore() {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  localDatabase.exec(`
+    CREATE TABLE IF NOT EXISTS admin_users (
+      username TEXT PRIMARY KEY,
+      password_hash TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
   const columns = localDatabase.prepare("PRAGMA table_info(meeting_bookings)").all() as Array<{ name: string }>;
   if (!columns.some(({ name }) => name === "created_by")) {
     localDatabase.exec("ALTER TABLE meeting_bookings ADD COLUMN created_by TEXT");
   }
   return localDatabase;
+}
+
+export async function getAdminPasswordHash(username: string): Promise<string | null> {
+  const sql = database();
+  if (sql) {
+    const rows = await sql`
+      SELECT password_hash AS "passwordHash"
+      FROM admin_users
+      WHERE username = ${username}
+      LIMIT 1
+    `;
+    return (rows[0]?.passwordHash as string | undefined) ?? null;
+  }
+  const row = localStore().prepare(`
+    SELECT password_hash FROM admin_users WHERE username = ?
+  `).get(username) as { password_hash: string } | undefined;
+  return row?.password_hash ?? null;
+}
+
+export async function ensureBootstrapAdmin(username: string, passwordHash: string) {
+  const sql = database();
+  if (sql) {
+    await sql`
+      INSERT INTO admin_users (username, password_hash)
+      VALUES (${username}, ${passwordHash})
+      ON CONFLICT (username) DO NOTHING
+    `;
+    return;
+  }
+  localStore().prepare(`
+    INSERT OR IGNORE INTO admin_users (username, password_hash) VALUES (?, ?)
+  `).run(username, passwordHash);
+}
+
+export async function createAdminUser(username: string, passwordHash: string): Promise<boolean> {
+  const sql = database();
+  if (sql) {
+    const rows = await sql`
+      INSERT INTO admin_users (username, password_hash)
+      VALUES (${username}, ${passwordHash})
+      ON CONFLICT (username) DO NOTHING
+      RETURNING username
+    `;
+    return rows.length > 0;
+  }
+  const result = localStore().prepare(`
+    INSERT OR IGNORE INTO admin_users (username, password_hash) VALUES (?, ?)
+  `).run(username, passwordHash);
+  return result.changes > 0;
 }
 
 export function localDateInZone(date: Date, timeZone: string) {

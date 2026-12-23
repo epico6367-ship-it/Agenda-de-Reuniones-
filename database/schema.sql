@@ -10,3 +10,9 @@ CREATE TABLE IF NOT EXISTS meeting_bookings (
 
 ALTER TABLE meeting_bookings
   ADD COLUMN IF NOT EXISTS created_by varchar(40);
+
+CREATE TABLE IF NOT EXISTS admin_users (
+  username varchar(40) PRIMARY KEY,
+  password_hash text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);

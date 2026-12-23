@@ -1,8 +1,40 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
-const COOKIE_NAME = "billease_team_session";
+const COOKIE_NAME = "agenda_admin_session";
 const SESSION_DURATION = 60 * 60 * 12;
+const PASSWORD_KEY_LENGTH = 64;
+
+function derivePasswordKey(password: string, salt: string) {
+  return new Promise<Buffer>((resolve, reject) => {
+    scrypt(password, salt, PASSWORD_KEY_LENGTH, (error, key) => {
+      if (error) reject(error);
+      else resolve(key);
+    });
+  });
+}
+
+export async function hashPassword(password: string) {
+  const salt = randomBytes(16).toString("base64url");
+  const key = await derivePasswordKey(password, salt);
+  return `scrypt$${salt}$${key.toString("base64url")}`;
+}
+
+export async function verifyPassword(password: string, encoded: string) {
+  const [algorithm, salt, encodedKey, ...extra] = encoded.split("$");
+  if (algorithm !== "scrypt" || !salt || !encodedKey || extra.length) return false;
+
+  const expected = Buffer.from(encodedKey, "base64url");
+  if (expected.length !== PASSWORD_KEY_LENGTH) return false;
+  const actual = await derivePasswordKey(password, salt);
+  return timingSafeEqual(expected, actual);
+}
+
+export function securelyMatches(value: string, expectedValue: string) {
+  const actual = Buffer.from(value);
+  const expected = Buffer.from(expectedValue);
+  return actual.length > 0 && actual.length === expected.length && timingSafeEqual(actual, expected);
+}
 
 function sessionSecret() {
   const secret = process.env.SESSION_SECRET;
@@ -45,13 +77,12 @@ export async function currentUser(): Promise<string | null> {
     const expected = Buffer.from(signature(payload));
     const actual = Buffer.from(suppliedSignature);
     if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
-    return isAllowedUsername(username) ? username : null;
+    return isValidUsername(username) ? username : null;
   } catch {
     return null;
   }
 }
 
-export function isAllowedUsername(username: unknown): username is string {
-  if (typeof username !== "string" || !/^[a-zA-Z0-9_-]{1,40}$/.test(username)) return false;
-  return username === "emilio";
+export function isValidUsername(username: unknown): username is string {
+  return typeof username === "string" && /^[a-zA-Z0-9_-]{3,40}$/.test(username);
 }

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Billease | Agenda de reuniones",
-  description: "Encuentra el momento ideal para reunirte con Billease.",
+  title: "Agenda | Reuniones",
+  description: "Organiza y administra tus reuniones.",
 };
 
 export default function RootLayout({

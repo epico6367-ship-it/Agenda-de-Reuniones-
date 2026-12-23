@@ -69,6 +69,8 @@ export default function Agenda() {
   const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(false);
+  const [loginUsername, setLoginUsername] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
@@ -140,7 +142,7 @@ export default function Agenda() {
           : `Tu próxima reunión con ${meeting.guestName} está por comenzar.`,
       );
       if ("Notification" in window && Notification.permission === "granted") {
-        new Notification("Tu próxima reunión con Billease", {
+        new Notification("Tu próxima reunión", {
           body: `${meeting.guestName} · ${new Intl.DateTimeFormat("es", { hour: "numeric", minute: "2-digit" }).format(startsAt)}`,
         });
       }
@@ -214,6 +216,31 @@ export default function Agenda() {
       await refreshDashboard();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not sign in.");
+    }
+  }
+
+  async function submitRegistration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    const formData = new FormData(event.currentTarget);
+    try {
+      const response = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: formData.get("username"),
+          password: formData.get("password"),
+          invitationCode: formData.get("invitationCode"),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "No se pudo crear la cuenta.");
+      setRegistrationOpen(false);
+      setLoginUsername(data.username);
+      setLoginOpen(true);
+      setNotice("Cuenta creada. Inicia sesión para continuar.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se pudo crear la cuenta.");
     }
   }
 
@@ -396,7 +423,7 @@ export default function Agenda() {
           )}
         </div>
       </section>
-      <footer className="footer"><div>© {new Date().getFullYear()} BILLEASE <span>·</span> UN MEJOR CAMINO</div><div>HAZ QUE HOY CUENTE <b>✳</b></div></footer>
+      <footer className="footer"><div>© {new Date().getFullYear()} AGENDA <span>·</span> ORGANIZA TUS REUNIONES</div><div>HAZ QUE HOY CUENTE <b>✳</b></div></footer>
 
       {(notice || error) && <div className={`toast ${error ? "error" : ""}`} role="status">{error || notice}<button onClick={() => { setError(""); setNotice(""); }} aria-label="Dismiss notification">×</button></div>}
 
@@ -429,12 +456,27 @@ export default function Agenda() {
       {loginOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setLoginOpen(false); }}>
         <div className="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-title">
           <button className="modal-close" onClick={() => setLoginOpen(false)} aria-label="Close">×</button>
-          <div className="eyebrow">BILLEASE · ACCESO DEL EQUIPO</div><h2 id="login-title">Qué gusto <em>verte.</em></h2><p>Inicia sesión para consultar las próximas reuniones.</p>
+          <div className="eyebrow">ACCESO DE ADMINISTRADOR</div><h2 id="login-title">Iniciar sesión</h2><p>Accede para administrar tus reuniones.</p>
           <form onSubmit={submitLogin} className="booking-form">
-            <label>USUARIO<input name="username" autoComplete="username" required maxLength={40} /></label>
+            <label>USUARIO<input name="username" autoComplete="username" required maxLength={40} value={loginUsername} onChange={(event) => setLoginUsername(event.target.value)} /></label>
             <label>CONTRASEÑA<input name="password" type="password" autoComplete="current-password" required /></label>
             <button className="submit-button" type="submit">Iniciar sesión <span>↗</span></button>
           </form>
+          <button className="auth-switch" type="button" onClick={() => { setLoginOpen(false); setRegistrationOpen(true); }}>Crear cuenta de administrador</button>
+        </div>
+      </div>}
+
+      {registrationOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setRegistrationOpen(false); }}>
+        <div className="login-modal" role="dialog" aria-modal="true" aria-labelledby="registration-title">
+          <button className="modal-close" onClick={() => setRegistrationOpen(false)} aria-label="Cerrar">×</button>
+          <div className="eyebrow">REGISTRO DE ADMINISTRADOR</div><h2 id="registration-title">Crear cuenta</h2><p>El registro requiere un código de invitación.</p>
+          <form onSubmit={submitRegistration} className="booking-form">
+            <label>USUARIO<input name="username" autoComplete="username" required minLength={3} maxLength={40} /></label>
+            <label>CONTRASEÑA<input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256} /></label>
+            <label>CÓDIGO DE INVITACIÓN<input name="invitationCode" type="password" autoComplete="off" required /></label>
+            <button className="submit-button" type="submit">Crear cuenta <span>↗</span></button>
+          </form>
+          <button className="auth-switch" type="button" onClick={() => { setRegistrationOpen(false); setLoginOpen(true); }}>Volver a iniciar sesión</button>
         </div>
       </div>}
     </main>
